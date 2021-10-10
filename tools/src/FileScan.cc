@@ -90,6 +90,11 @@ int main(int argc, char* argv[]) {
   argc -= optind;
   argv += optind;
 
+  std::unique_ptr<orc::SearchArgumentBuilder> sarg =
+    orc::SearchArgumentFactory::newBuilder();
+  sarg->equals(1, orc::PredicateDataType::LONG, orc::Literal(18000000000L));
+  std::unique_ptr<orc::SearchArgument> final_sarg = sarg->build();
+  rowReaderOptions.searchArgument(std::move(final_sarg));
   if (argc < 1 || helpFlag) {
     std::cerr << "Usage: orc-scan [-h] [--help]\n"
               << "                [-c 1,2,...] [--columns=1,2,...]\n"
