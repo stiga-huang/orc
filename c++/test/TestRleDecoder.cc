@@ -31,11 +31,10 @@ std::vector<int64_t> decodeRLEv2(const unsigned char *bytes,
                                  unsigned long l,
                                  size_t n,
                                  size_t count,
-                                 const char* notNull = nullptr) {
-  std::unique_ptr<RleDecoder> rle =
-    createRleDecoder(std::unique_ptr<SeekableInputStream>
-                     (new SeekableArrayInputStream(bytes,l)), true,
-                     RleVersion_2, *getDefaultPool());
+                                 const char* notNull = nullptr, bool isSigned = true) {
+  std::unique_ptr<RleDecoder> rle = createRleDecoder(
+      std::unique_ptr<SeekableInputStream>(new SeekableArrayInputStream(bytes,l)),
+        isSigned,RleVersion_2, *getDefaultPool());
   std::vector<int64_t> results;
   for (size_t i = 0; i < count; i+=n) {
     size_t remaining = count - i;
@@ -254,6 +253,22 @@ TEST(RLEv2, 0to2Repeat1Direct) {
   }
 };
 
+TEST(RLEv2, bitSize1Direct) {
+  // 0,1 repeated 20 times (unsigned ints)
+  const size_t count = 40;
+  std::vector<int64_t> values;
+  for (size_t i = 0; i < count; ++i) {
+    values.push_back(i % 2);
+  }
+  const unsigned char bytes[] = {0x40, 0x27, 0x55, 0x55, 0x55, 0x55, 0x55};
+  unsigned long l = sizeof(bytes) / sizeof(char);
+  // Read 1 at a time, then 3 at a time, etc.
+  checkResults(values, decodeRLEv2(bytes, l, 1, count, nullptr, false), 1);
+  checkResults(values, decodeRLEv2(bytes, l, 3, count, nullptr, false), 3);
+  checkResults(values, decodeRLEv2(bytes, l, 7, count, nullptr, false), 7);
+  checkResults(values, decodeRLEv2(bytes, l, count, count, nullptr, false), count);
+}
+
 TEST(RLEv2, bitSize2Direct) {
  // 0,1 repeated 10 times (signed ints)
  const size_t count = 20;
@@ -289,6 +304,25 @@ TEST(RLEv2, bitSize4Direct) {
  checkResults(values, decodeRLEv2(bytes, l, 7, count), 7);
  checkResults(values, decodeRLEv2(bytes, l, count, count), count);
 };
+
+TEST(RLEv2, bitSize8Direct) {
+  // 0,2 repeated 10 times (signed ints)
+  const size_t count = 20;
+  std::vector<int64_t> values;
+  for (size_t i = 0; i < count; ++i) {
+    values.push_back((i%2)*2);
+  }
+
+  const unsigned char bytes[] = {0x4E,0x13,0x00,0x04,0x00,0x04,0x00,0x04,0x00,0x04,0x00,
+                                 0x04,0x00,0x04,0x00,0x04,0x00,0x04,0x00,0x04,0x00,0x04};
+  unsigned long l = sizeof(bytes) / sizeof(char);
+
+  // Read 1 at a time, then 3 at a time, etc.
+  checkResults(values, decodeRLEv2(bytes, l, 1, count), 1);
+  checkResults(values, decodeRLEv2(bytes, l, 3, count), 3);
+  checkResults(values, decodeRLEv2(bytes, l, 7, count), 7);
+  checkResults(values, decodeRLEv2(bytes, l, count, count), count);
+}
 
 TEST(RLEv2, multipleRunsDirect) {
  std::vector<int64_t> values;
