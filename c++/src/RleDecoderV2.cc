@@ -235,34 +235,6 @@ void RleDecoderV2::unrolledUnpack16(int64_t *data, uint64_t offset, uint64_t len
   if (bitsLeft > 0 && curIdx < offset + len) {
     data[curIdx++] = (curByte << 8) | readByte();
   }
-  uint64_t numGroups = (offset + len - curIdx) / 8;
-  for (uint64_t i = 0; i < numGroups; ++i) {
-    unsigned char b0 = readByte();
-    unsigned char b1 = readByte();
-    unsigned char b2 = readByte();
-    unsigned char b3 = readByte();
-    unsigned char b4 = readByte();
-    unsigned char b5 = readByte();
-    unsigned char b6 = readByte();
-    unsigned char b7 = readByte();
-    unsigned char b8 = readByte();
-    unsigned char b9 = readByte();
-    unsigned char b10 = readByte();
-    unsigned char b11 = readByte();
-    unsigned char b12 = readByte();
-    unsigned char b13 = readByte();
-    unsigned char b14 = readByte();
-    unsigned char b15 = readByte();
-    data[curIdx] = (b0 << 8) | b1;
-    data[curIdx + 1] = (b2 << 8) | b3;
-    data[curIdx + 2] = (b4 << 8) | b5;
-    data[curIdx + 3] = (b6 << 8) | b7;
-    data[curIdx + 4] = (b8 << 8) | b9;
-    data[curIdx + 5] = (b10 << 8) | b11;
-    data[curIdx + 6] = (b12 << 8) | b13;
-    data[curIdx + 7] = (b14 << 8) | b15;
-    curIdx += 8;
-  }
   for (; curIdx < offset + len; ++curIdx) {
     unsigned char b0 = readByte();
     unsigned char b1 = readByte();
