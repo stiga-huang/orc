@@ -88,33 +88,28 @@ void RleDecoderV2::readLongsWithoutNulls(int64_t *data, uint64_t offset, uint64_
     case 16:
       unrolledUnpack16(data, offset, len);
       return;
-    case 24: break;
-    case 32: break;
-    case 40: break;
-    case 48: break;
-    case 56: break;
-    case 64: break;
-    default: break;
-  }
-
-  for (uint64_t i = offset; i < (offset + len); i++) {
-    uint64_t result = 0;
-    uint64_t bitsLeftToRead = fbs;
-    while (bitsLeftToRead > bitsLeft) {
-      result <<= bitsLeft;
-      result |= curByte & ((1 << bitsLeft) - 1);
-      bitsLeftToRead -= bitsLeft;
-      curByte = readByte();
-      bitsLeft = 8;
-    }
-
-    // handle the left over bits
-    if (bitsLeftToRead > 0) {
-      result <<= bitsLeftToRead;
-      bitsLeft -= static_cast<uint32_t>(bitsLeftToRead);
-      result |= (curByte >> bitsLeft) & ((1 << bitsLeftToRead) - 1);
-    }
-    data[i] = static_cast<int64_t>(result);
+    case 24:
+      unrolledUnpack24(data, offset, len);
+      return;
+    case 32:
+      unrolledUnpack32(data, offset, len);
+      return;
+    case 40:
+      unrolledUnpack40(data, offset, len);
+      return;
+    case 48:
+      unrolledUnpack48(data, offset, len);
+      return;
+    case 56:
+      unrolledUnpack56(data, offset, len);
+      return;
+    case 64:
+      unrolledUnpack64(data, offset, len);
+      return;
+    default:
+      // Fallback to the default implementation for deprecated bit size.
+      readLongs(data, offset, len, fbs);
+      return;
   }
 }
 
@@ -272,6 +267,132 @@ void RleDecoderV2::unrolledUnpack16(int64_t *data, uint64_t offset, uint64_t len
     unsigned char b0 = readByte();
     unsigned char b1 = readByte();
     data[curIdx] = (b0 << 8) | b1;
+  }
+}
+
+void RleDecoderV2::unrolledUnpack24(int64_t *data, uint64_t offset, uint64_t len) {
+  uint64_t curIdx = offset;
+  if (bitsLeft > 0 && curIdx < offset + len) {
+    uint64_t b0 = curByte;
+    uint64_t b1 = readByte();
+    uint64_t b2 = readByte();
+    data[curIdx++] = static_cast<int64_t>((b0 << 16) | (b1 << 8) | b2);
+  }
+  while (curIdx < offset + len) {
+    uint64_t b0 = readByte();
+    uint64_t b1 = readByte();
+    uint64_t b2 = readByte();
+    data[curIdx++] = static_cast<int64_t>((b0 << 16) | (b1 << 8) | b2);
+  }
+}
+
+void RleDecoderV2::unrolledUnpack32(int64_t *data, uint64_t offset, uint64_t len) {
+  uint64_t curIdx = offset;
+  if (bitsLeft > 0 && curIdx < offset + len) {
+    uint64_t b0 = curByte;
+    uint64_t b1 = readByte();
+    uint64_t b2 = readByte();
+    uint64_t b3 = readByte();
+    data[curIdx++] = static_cast<int64_t>((b0 << 24) | (b1 << 16) | (b2 << 8) | b3);
+  }
+  while (curIdx < offset + len) {
+    uint64_t b0 = readByte();
+    uint64_t b1 = readByte();
+    uint64_t b2 = readByte();
+    uint64_t b3 = readByte();
+    data[curIdx++] = static_cast<int64_t>((b0 << 24) | (b1 << 16) | (b2 << 8) | b3);
+  }
+}
+
+void RleDecoderV2::unrolledUnpack40(int64_t *data, uint64_t offset, uint64_t len) {
+  uint64_t curIdx = offset;
+  if (bitsLeft > 0 && curIdx < offset + len) {
+    uint64_t b0 = curByte;
+    uint64_t b1 = readByte();
+    uint64_t b2 = readByte();
+    uint64_t b3 = readByte();
+    uint64_t b4 = readByte();
+    data[curIdx++] = static_cast<int64_t>((b0 << 32) | (b1 << 24) | (b2 << 16) | (b3 << 8) | b4);
+  }
+  while (curIdx < offset + len) {
+    uint64_t b0 = readByte();
+    uint64_t b1 = readByte();
+    uint64_t b2 = readByte();
+    uint64_t b3 = readByte();
+    uint64_t b4 = readByte();
+    data[curIdx++] = static_cast<int64_t>((b0 << 32) | (b1 << 24) | (b2 << 16) | (b3 << 8) | b4);
+  }
+}
+
+void RleDecoderV2::unrolledUnpack48(int64_t *data, uint64_t offset, uint64_t len) {
+  uint64_t curIdx = offset;
+  if (bitsLeft > 0 && curIdx < offset + len) {
+    uint64_t b0 = curByte;
+    uint64_t b1 = readByte();
+    uint64_t b2 = readByte();
+    uint64_t b3 = readByte();
+    uint64_t b4 = readByte();
+    uint64_t b5 = readByte();
+    data[curIdx++] = static_cast<int64_t>((b0 << 40) | (b1 << 32) | (b2 << 24) | (b3 << 16) | (b4 << 8) | b5);
+  }
+  while (curIdx < offset + len) {
+    uint64_t b0 = readByte();
+    uint64_t b1 = readByte();
+    uint64_t b2 = readByte();
+    uint64_t b3 = readByte();
+    uint64_t b4 = readByte();
+    uint64_t b5 = readByte();
+    data[curIdx++] = static_cast<int64_t>((b0 << 40) | (b1 << 32) | (b2 << 24) | (b3 << 16) | (b4 << 8) | b5);
+  }
+}
+
+void RleDecoderV2::unrolledUnpack56(int64_t *data, uint64_t offset, uint64_t len) {
+  uint64_t curIdx = offset;
+  if (bitsLeft > 0 && curIdx < offset + len) {
+    uint64_t b0 = curByte;
+    uint64_t b1 = readByte();
+    uint64_t b2 = readByte();
+    uint64_t b3 = readByte();
+    uint64_t b4 = readByte();
+    uint64_t b5 = readByte();
+    uint64_t b6 = readByte();
+    data[curIdx++] = static_cast<int64_t>((b0 << 48) | (b1 << 40) | (b2 << 32) | (b3 << 24) | (b4 << 16) | (b5 << 8) | b6);
+  }
+  while (curIdx < offset + len) {
+    uint64_t b0 = readByte();
+    uint64_t b1 = readByte();
+    uint64_t b2 = readByte();
+    uint64_t b3 = readByte();
+    uint64_t b4 = readByte();
+    uint64_t b5 = readByte();
+    uint64_t b6 = readByte();
+    data[curIdx++] = static_cast<int64_t>((b0 << 48) | (b1 << 40) | (b2 << 32) | (b3 << 24) | (b4 << 16) | (b5 << 8) | b6);
+  }
+}
+
+void RleDecoderV2::unrolledUnpack64(int64_t *data, uint64_t offset, uint64_t len) {
+  uint64_t curIdx = offset;
+  if (bitsLeft > 0 && curIdx < offset + len) {
+    uint64_t b0 = curByte;
+    uint64_t b1 = readByte();
+    uint64_t b2 = readByte();
+    uint64_t b3 = readByte();
+    uint64_t b4 = readByte();
+    uint64_t b5 = readByte();
+    uint64_t b6 = readByte();
+    uint64_t b7 = readByte();
+    data[curIdx++] = static_cast<int64_t>((b0 << 56) | (b1 << 48) | (b2 << 40) | (b3 << 32) | (b4 << 24) | (b5 << 16) | (b6 << 8) | b7);
+  }
+  while (curIdx < offset + len) {
+    uint64_t b0 = readByte();
+    uint64_t b1 = readByte();
+    uint64_t b2 = readByte();
+    uint64_t b3 = readByte();
+    uint64_t b4 = readByte();
+    uint64_t b5 = readByte();
+    uint64_t b6 = readByte();
+    uint64_t b7 = readByte();
+    data[curIdx++] = static_cast<int64_t>((b0 << 56) | (b1 << 48) | (b2 << 40) | (b3 << 32) | (b4 << 24) | (b5 << 16) | (b6 << 8) | b7);
   }
 }
 
