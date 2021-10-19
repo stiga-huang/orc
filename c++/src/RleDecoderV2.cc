@@ -67,7 +67,7 @@ uint64_t RleDecoderV2::readVulong() {
 void RleDecoderV2::readLongsWithoutNulls(int64_t *data, uint64_t offset, uint64_t len,
                                          uint64_t fbs) {
   // Fallback to the default implementation if values are not aligned with byte boundary.
-  if (bitsLeft != 0) {
+  if (bitsLeft % bitSize != 0) {
     readLongs(data, offset, len, fbs);
     return;
   }
@@ -204,9 +204,12 @@ void RleDecoderV2::unrolledUnpack8(int64_t *data, uint64_t offset, uint64_t len)
     // Exhaust the buffer
     int64_t bufferNum = bufferEnd - bufferStart;
     bufferNum = std::min(bufferNum, static_cast<int64_t>(offset + len - curIdx));
+    // Avoid updating 'bufferStart' inside the loop.
+    const auto* buffer = reinterpret_cast<const unsigned char*>(bufferStart);
     for (int i = 0; i < bufferNum; ++i) {
-      data[curIdx++] = static_cast<unsigned char>(*bufferStart++);
+      data[curIdx++] = *buffer++;
     }
+    bufferStart = reinterpret_cast<const char *>(buffer);
     if (curIdx == offset + len) return;
 
     // readByte() will update 'bufferStart' and 'bufferEnd'.
@@ -221,12 +224,14 @@ void RleDecoderV2::unrolledUnpack16(int64_t *data, uint64_t offset, uint64_t len
     int64_t bufferNum = (bufferEnd - bufferStart) / 2;
     bufferNum = std::min(bufferNum, static_cast<int64_t>(offset + len - curIdx));
     uint16_t b0, b1;
+    // Avoid updating 'bufferStart' inside the loop.
+    const auto* buffer = reinterpret_cast<const unsigned char*>(bufferStart);
     for (int i = 0; i < bufferNum; ++i) {
-      b0 = static_cast<uint16_t>(static_cast<unsigned char>(*bufferStart));
-      b1 = static_cast<uint16_t>(static_cast<unsigned char>(*(bufferStart + 1)));
-      bufferStart += 2;
+      b0 = static_cast<uint16_t>(*buffer);
+      b1 = static_cast<uint16_t>(*(buffer + 1));
       data[curIdx++] = (b0 << 8) | b1;
     }
+    bufferStart = reinterpret_cast<const char *>(buffer);
     if (curIdx == offset + len) return;
 
     // One of the following readByte() will update 'bufferStart' and 'bufferEnd'.
@@ -243,13 +248,17 @@ void RleDecoderV2::unrolledUnpack24(int64_t *data, uint64_t offset, uint64_t len
     int64_t bufferNum = (bufferEnd - bufferStart) / 3;
     bufferNum = std::min(bufferNum, static_cast<int64_t>(offset + len - curIdx));
     uint32_t b0, b1, b2;
+    // Avoid updating 'bufferStart' inside the loop.
+    // TODO: mark 'data' and 'buffer' with __restrict__
+    const auto* buffer = reinterpret_cast<const unsigned char*>(bufferStart);
     for (int i = 0; i < bufferNum; ++i) {
-      b0 = static_cast<uint32_t>(static_cast<unsigned char>(*bufferStart));
-      b1 = static_cast<uint32_t>(static_cast<unsigned char>(*(bufferStart + 1)));
-      b2 = static_cast<uint32_t>(static_cast<unsigned char>(*(bufferStart + 2)));
-      bufferStart += 3;
+      b0 = static_cast<uint32_t>(*buffer);
+      b1 = static_cast<uint32_t>(*(buffer + 1));
+      b2 = static_cast<uint32_t>(*(buffer + 2));
+      buffer += 3;
       data[curIdx++] = static_cast<int64_t>((b0 << 16) | (b1 << 8) | b2);
     }
+    bufferStart = reinterpret_cast<const char *>(buffer);
     if (curIdx == offset + len) return;
 
     // One of the following readByte() will update 'bufferStart' and 'bufferEnd'.
@@ -267,14 +276,17 @@ void RleDecoderV2::unrolledUnpack32(int64_t* data, uint64_t offset, uint64_t len
     int64_t bufferNum = (bufferEnd - bufferStart) / 4;
     bufferNum = std::min(bufferNum, static_cast<int64_t>(offset + len - curIdx));
     uint32_t b0, b1, b2, b3;
+    // Avoid updating 'bufferStart' inside the loop.
+    const auto* buffer = reinterpret_cast<const unsigned char*>(bufferStart);
     for (int i = 0; i < bufferNum; ++i) {
-      b0 = static_cast<uint32_t>(static_cast<unsigned char>(*bufferStart));
-      b1 = static_cast<uint32_t>(static_cast<unsigned char>(*(bufferStart + 1)));
-      b2 = static_cast<uint32_t>(static_cast<unsigned char>(*(bufferStart + 2)));
-      b3 = static_cast<uint32_t>(static_cast<unsigned char>(*(bufferStart + 3)));
-      bufferStart += 4;
+      b0 = static_cast<uint32_t>(*buffer);
+      b1 = static_cast<uint32_t>(*(buffer + 1));
+      b2 = static_cast<uint32_t>(*(buffer + 2));
+      b3 = static_cast<uint32_t>(*(buffer + 3));
+      buffer += 4;
       data[curIdx++] = static_cast<int64_t>((b0 << 24) | (b1 << 16) | (b2 << 8) | b3);
     }
+    bufferStart = reinterpret_cast<const char *>(buffer);
     if (curIdx == offset + len) return;
 
     // One of the following readByte() will update 'bufferStart' and 'bufferEnd'.
@@ -288,6 +300,7 @@ void RleDecoderV2::unrolledUnpack32(int64_t* data, uint64_t offset, uint64_t len
 
 void RleDecoderV2::unrolledUnpack40(int64_t *data, uint64_t offset, uint64_t len) {
   uint64_t curIdx = offset;
+  // TODO: unwrap readByte()
   while (curIdx < offset + len) {
     uint64_t b0 = readByte();
     uint64_t b1 = readByte();
@@ -300,6 +313,7 @@ void RleDecoderV2::unrolledUnpack40(int64_t *data, uint64_t offset, uint64_t len
 
 void RleDecoderV2::unrolledUnpack48(int64_t *data, uint64_t offset, uint64_t len) {
   uint64_t curIdx = offset;
+  // TODO: unwrap readByte()
   while (curIdx < offset + len) {
     uint64_t b0 = readByte();
     uint64_t b1 = readByte();
@@ -313,6 +327,7 @@ void RleDecoderV2::unrolledUnpack48(int64_t *data, uint64_t offset, uint64_t len
 
 void RleDecoderV2::unrolledUnpack56(int64_t *data, uint64_t offset, uint64_t len) {
   uint64_t curIdx = offset;
+  // TODO: unwrap readByte()
   while (curIdx < offset + len) {
     uint64_t b0 = readByte();
     uint64_t b1 = readByte();
@@ -327,6 +342,7 @@ void RleDecoderV2::unrolledUnpack56(int64_t *data, uint64_t offset, uint64_t len
 
 void RleDecoderV2::unrolledUnpack64(int64_t *data, uint64_t offset, uint64_t len) {
   uint64_t curIdx = offset;
+  // TODO: unwrap readByte()
   while (curIdx < offset + len) {
     uint64_t b0 = readByte();
     uint64_t b1 = readByte();
