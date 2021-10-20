@@ -244,6 +244,7 @@ void RleDecoderV2::unrolledUnpack16(int64_t* data, uint64_t offset, uint64_t len
     for (int i = 0; i < bufferNum; ++i) {
       b0 = static_cast<uint16_t>(*buffer);
       b1 = static_cast<uint16_t>(*(buffer + 1));
+      buffer += 2;
       data[curIdx++] = (b0 << 8) | b1;
     }
     bufferStart = reinterpret_cast<const char *>(buffer);
