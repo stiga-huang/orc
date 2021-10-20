@@ -485,6 +485,11 @@ TEST(RLEv2, bitSize48Direct) {
   checkResults(values, decodeRLEv2(bytes, l, 3, count), 3);
   checkResults(values, decodeRLEv2(bytes, l, 7, count), 7);
   checkResults(values, decodeRLEv2(bytes, l, count, count), count);
+  // Tests on short buffers (blockSize=7)
+  checkResults(values, decodeRLEv2(bytes, l, 1, count, nullptr, true, 7), 3);
+  checkResults(values, decodeRLEv2(bytes, l, 3, count, nullptr, true, 7), 3);
+  checkResults(values, decodeRLEv2(bytes, l, 7, count, nullptr, true, 7), 7);
+  checkResults(values, decodeRLEv2(bytes, l, count, count, nullptr, true, 7), count);
 }
 
 TEST(RLEv2, bitSize56Direct) {
