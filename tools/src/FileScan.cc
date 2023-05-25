@@ -49,6 +49,11 @@ int main(int argc, char* argv[]) {
     std::cerr << "Scans and displays the row count of the ORC files.\n";
     return 1;
   }
+  std::unique_ptr<orc::SearchArgumentBuilder> sarg = orc::SearchArgumentFactory::newBuilder();
+  sarg->equals("source", orc::PredicateDataType::STRING,
+               orc::Literal("MDMS", 4));
+  rowReaderOptions.searchArgument(sarg->build());
+  std::cout << rowReaderOptions.getSearchArgument()->toString() << std::endl;
   for (int i = 0; i < argc; ++i) {
     try {
       scanFile(std::cout, argv[i], batchSize, rowReaderOptions);
