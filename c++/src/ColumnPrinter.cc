@@ -153,6 +153,7 @@ namespace orc {
    private:
     const int64_t* offsets_;
     std::unique_ptr<ColumnPrinter> elementPrinter_;
+    bool hasElements_ = true;
 
    public:
     ListColumnPrinter(std::string&, const Type& type, ColumnPrinter::Param);
@@ -166,6 +167,7 @@ namespace orc {
     const int64_t* offsets_;
     std::unique_ptr<ColumnPrinter> keyPrinter_;
     std::unique_ptr<ColumnPrinter> elementPrinter_;
+    bool hasElements_ = true;
 
    public:
     MapColumnPrinter(std::string&, const Type& type, ColumnPrinter::Param);
@@ -465,13 +467,23 @@ namespace orc {
 
   void ListColumnPrinter::reset(const ColumnVectorBatch& batch) {
     ColumnPrinter::reset(batch);
-    offsets_ = dynamic_cast<const ListVectorBatch&>(batch).offsets.data();
-    elementPrinter_->reset(*dynamic_cast<const ListVectorBatch&>(batch).elements);
+    const ListVectorBatch& listBatch = dynamic_cast<const ListVectorBatch&>(batch);
+    offsets_ = listBatch.offsets.data();
+    if (listBatch.elements) {
+      elementPrinter_->reset(*listBatch.elements);
+      hasElements_ = true;
+    } else {
+      hasElements_ = false;
+    }
   }
 
   void ListColumnPrinter::printRow(uint64_t rowId) {
     if (hasNulls && !notNull[rowId]) {
       writeString(buffer, "null");
+    } else if (!hasElements_) {
+      writeString(buffer, "[size=");
+      writeString(buffer, std::to_string(offsets_[rowId + 1] - offsets_[rowId]).c_str());
+      writeChar(buffer, ']');
     } else {
       writeChar(buffer, '[');
       for (int64_t i = offsets_[rowId]; i < offsets_[rowId + 1]; ++i) {
@@ -495,13 +507,22 @@ namespace orc {
     ColumnPrinter::reset(batch);
     const MapVectorBatch& myBatch = dynamic_cast<const MapVectorBatch&>(batch);
     offsets_ = myBatch.offsets.data();
-    keyPrinter_->reset(*myBatch.keys);
-    elementPrinter_->reset(*myBatch.elements);
+    if (myBatch.keys && myBatch.elements) {
+      keyPrinter_->reset(*myBatch.keys);
+      elementPrinter_->reset(*myBatch.elements);
+      hasElements_ = true;
+    } else {
+      hasElements_ = false;
+    }
   }
 
   void MapColumnPrinter::printRow(uint64_t rowId) {
     if (hasNulls && !notNull[rowId]) {
       writeString(buffer, "null");
+    } else if (!hasElements_) {
+      writeString(buffer, "[size=");
+      writeString(buffer, std::to_string(offsets_[rowId + 1] - offsets_[rowId]).c_str());
+      writeChar(buffer, ']');
     } else {
       writeChar(buffer, '[');
       for (int64_t i = offsets_[rowId]; i < offsets_[rowId + 1]; ++i) {
