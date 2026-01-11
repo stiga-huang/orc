@@ -167,3 +167,49 @@ TEST(TestFileContents, testDecimal64V2) {
   EXPECT_EQ(expected, output);
   EXPECT_EQ(error_msg, error);
 }
+
+TEST(TestFileContents, testColumnTypeIdsWithIntents) {
+  const std::string pgm = findProgram("tools/src/orc-contents");
+  const std::string file = findExample("TestOrcFile.test1.orc");
+
+  // Test 1: Valid usage with offsets intention
+  // Select int1 (4) with all, list (15) with offsets, map (19) with offsets
+  std::string option = "4:all,15:offsets,19:offsets";
+  std::string expected =
+      "{\"int1\": 65536, \"list\": [size=2], \"map\": [size=0]}\n"
+      "{\"int1\": 65536, \"list\": [size=3], \"map\": [size=2]}\n";
+
+  std::string output;
+  std::string error;
+  EXPECT_EQ(0, runProgram({pgm, "--columnTypeIdsWithIntents=" + option, file}, output, error));
+  EXPECT_EQ(expected, output);
+  EXPECT_EQ("", error);
+
+  EXPECT_EQ(0, runProgram({pgm, "-T", option, file}, output, error));
+  EXPECT_EQ(expected, output);
+  EXPECT_EQ("", error);
+
+  // Test 2: Invalid format
+  option = "col1,col2";
+  std::string error_msg =
+      "Option value of --columnTypeIdsWithIntents should be comma separated strings of "
+      "\"typeId:intention\" but got \"col1,col2\".\n";
+  EXPECT_EQ(1, runProgram({pgm, "--columnTypeIdsWithIntents=" + option, file}, output, error));
+  EXPECT_NE(std::string::npos, error.find(error_msg));
+
+  // Test 3: Invalid typeId
+  option = "2:all,list_col1:offsets";
+  error_msg =
+      "In option --columnTypeIdsWithIntents=2:all,list_col1:offsets, typeId \"list_col1\" should "
+      "be non-negative integer.\n";
+  EXPECT_EQ(1, runProgram({pgm, "--columnTypeIdsWithIntents=" + option, file}, output, error));
+  EXPECT_NE(std::string::npos, error.find(error_msg));
+
+  // Test 4: Invalid intention
+  option = "2:all,3:no";
+  error_msg =
+      "In option --columnTypeIdsWithIntents=2:all,3:no, intention can only be \"all\" or \"offsets\" "
+      "but got \"no\".\n";
+  EXPECT_EQ(1, runProgram({pgm, "--columnTypeIdsWithIntents=" + option, file}, output, error));
+  EXPECT_NE(std::string::npos, error.find(error_msg));
+}

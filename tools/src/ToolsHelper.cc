@@ -25,6 +25,7 @@ void printOptions(std::ostream& out) {
       << "\t-h --help\n"
       << "\t-c --columns\t\tComma separated list of top-level column fields\n"
       << "\t-t --columnTypeIds\tComma separated list of column type ids\n"
+      << "\t-T --columnTypeIdsWithIntents\tComma separated list of column type ids with intents\n"
       << "\t-n --columnNames\tComma separated list of column names\n"
       << "\t-b --batch\t\tBatch size for reading\n"
       << "\t-m --metrics\t\tShow metrics for reading\n";
@@ -36,15 +37,17 @@ bool parseOptions(int* argc, char** argv[], uint64_t* batchSize,
                                         {"batch", required_argument, nullptr, 'b'},
                                         {"columns", required_argument, nullptr, 'c'},
                                         {"columnTypeIds", required_argument, nullptr, 't'},
+                                        {"columnTypeIdsWithIntents", required_argument, nullptr, 'T'},
                                         {"columnNames", required_argument, nullptr, 'n'},
                                         {"metrics", no_argument, nullptr, 'm'},
                                         {nullptr, 0, nullptr, 0}};
   std::list<uint64_t> cols;
   std::list<std::string> colNames;
+  orc::RowReaderOptions::IdReadIntentMap idReadIntentMap;
   int opt;
   char* tail;
   do {
-    opt = getopt_long(*argc, *argv, "hb:c:t:n:m", longOptions, nullptr);
+    opt = getopt_long(*argc, *argv, "hb:c:t:T:n:m", longOptions, nullptr);
     switch (opt) {
       case '?':
       case 'h':
@@ -78,6 +81,61 @@ bool parseOptions(int* argc, char** argv[], uint64_t* batchSize,
           } else {
             rowReaderOpts->include(colNames);
           }
+        }
+        break;
+      }
+      case 'T': {
+        std::string optionValue = optarg;
+        bool empty = true;
+        char* col = std::strtok(optarg, ",");
+        while (col) {
+          std::string colStr(col);
+          size_t pos = colStr.find(':');
+          int64_t typeId;
+          orc::ReadIntent intent = orc::ReadIntent_ALL;
+          std::string typeIdStr;
+          if (pos != std::string::npos) {
+            typeIdStr = colStr.substr(0, pos);
+            std::string intentStr = colStr.substr(pos + 1);
+            if (intentStr == "all") {
+              intent = orc::ReadIntent_ALL;
+            } else if (intentStr == "offsets") {
+              intent = orc::ReadIntent_OFFSETS;
+            } else {
+              std::cerr << "In option --columnTypeIdsWithIntents=" << optionValue << ", intention can only be \"all\" or \"offsets\" but got \"" << intentStr << "\".\n";
+              return false;
+            }
+
+            try {
+              size_t processed = 0;
+              typeId = std::stoll(typeIdStr, &processed);
+              if (processed != typeIdStr.length() || typeId < 0) {
+                 throw std::invalid_argument("Invalid integer");
+              }
+            } catch (std::exception& e) {
+               std::cerr << "In option --columnTypeIdsWithIntents=" << optionValue << ", typeId \"" << typeIdStr << "\" should be non-negative integer.\n";
+               return false;
+            }
+          } else {
+            typeIdStr = colStr;
+            try {
+              size_t processed = 0;
+              typeId = std::stoll(typeIdStr, &processed);
+              if (processed != typeIdStr.length() || typeId < 0) {
+                 throw std::invalid_argument("Invalid integer");
+              }
+            } catch (std::exception& e) {
+               std::cerr << "Option value of --columnTypeIdsWithIntents should be comma separated strings of \"typeId:intention\" but got \"" << optionValue << "\".\n";
+               return false;
+            }
+          }
+
+          idReadIntentMap[static_cast<uint64_t>(typeId)] = intent;
+          empty = false;
+          col = std::strtok(nullptr, ",");
+        }
+        if (!empty) {
+          rowReaderOpts->includeTypesWithIntents(idReadIntentMap);
         }
         break;
       }

@@ -119,8 +119,9 @@ TEST(TestFileScan, testBadCommand) {
       "Options:\n"
       "\t-h --help\n"
       "\t-c --columns\t\tComma separated list of top-level column fields\n"
-      "\t-t --columnTypeIds\tComma separated list of column type ids\n"
-      "\t-n --columnNames\tComma separated list of column names\n"
+          "\t-t --columnTypeIds\tComma separated list of column type ids\n"
+          "\t-T --columnTypeIdsWithIntents\tComma separated list of column type ids with intents\n"
+          "\t-n --columnNames\tComma separated list of column names\n"
       "\t-b --batch\t\tBatch size for reading\n"
       "\t-m --metrics\t\tShow metrics for reading\n"
       "Scans and displays the row count of the ORC files.\n",
@@ -135,6 +136,7 @@ TEST(TestFileScan, testBadCommand) {
       "\t-h --help\n"
       "\t-c --columns\t\tComma separated list of top-level column fields\n"
       "\t-t --columnTypeIds\tComma separated list of column type ids\n"
+      "\t-T --columnTypeIdsWithIntents\tComma separated list of column type ids with intents\n"
       "\t-n --columnNames\tComma separated list of column names\n"
       "\t-b --batch\t\tBatch size for reading\n"
       "\t-m --metrics\t\tShow metrics for reading\n"
@@ -150,6 +152,7 @@ TEST(TestFileScan, testBadCommand) {
       "\t-h --help\n"
       "\t-c --columns\t\tComma separated list of top-level column fields\n"
       "\t-t --columnTypeIds\tComma separated list of column type ids\n"
+      "\t-T --columnTypeIdsWithIntents\tComma separated list of column type ids with intents\n"
       "\t-n --columnNames\tComma separated list of column names\n"
       "\t-b --batch\t\tBatch size for reading\n"
       "\t-m --metrics\t\tShow metrics for reading\n"
@@ -165,6 +168,7 @@ TEST(TestFileScan, testBadCommand) {
       "\t-h --help\n"
       "\t-c --columns\t\tComma separated list of top-level column fields\n"
       "\t-t --columnTypeIds\tComma separated list of column type ids\n"
+      "\t-T --columnTypeIdsWithIntents\tComma separated list of column type ids with intents\n"
       "\t-n --columnNames\tComma separated list of column names\n"
       "\t-b --batch\t\tBatch size for reading\n"
       "\t-m --metrics\t\tShow metrics for reading\n"
@@ -180,6 +184,7 @@ TEST(TestFileScan, testBadCommand) {
       "\t-h --help\n"
       "\t-c --columns\t\tComma separated list of top-level column fields\n"
       "\t-t --columnTypeIds\tComma separated list of column type ids\n"
+      "\t-T --columnTypeIdsWithIntents\tComma separated list of column type ids with intents\n"
       "\t-n --columnNames\tComma separated list of column names\n"
       "\t-b --batch\t\tBatch size for reading\n"
       "\t-m --metrics\t\tShow metrics for reading\n"
@@ -195,6 +200,7 @@ TEST(TestFileScan, testBadCommand) {
       "\t-h --help\n"
       "\t-c --columns\t\tComma separated list of top-level column fields\n"
       "\t-t --columnTypeIds\tComma separated list of column type ids\n"
+      "\t-T --columnTypeIdsWithIntents\tComma separated list of column type ids with intents\n"
       "\t-n --columnNames\tComma separated list of column names\n"
       "\t-b --batch\t\tBatch size for reading\n"
       "\t-m --metrics\t\tShow metrics for reading\n"
@@ -233,4 +239,41 @@ TEST(TestFileScan, testErrorHandling) {
                 "LENGTH stream not found in StringDictionaryColumn");
   checkForError(findExample("corrupt/missing_blob_stream_in_string_dict.orc"),
                 "DICTIONARY_DATA stream not found in StringDictionaryColumn");
+}
+
+TEST(TestFileScan, testColumnTypeIdsWithIntents) {
+  const std::string pgm = findProgram("tools/src/orc-scan");
+  const std::string file = findExample("TestOrcFile.test1.orc");
+  std::string output;
+  std::string error;
+
+  // Test 1: Valid usage
+  std::string option = "4:all,15:offsets,19:offsets";
+  EXPECT_EQ(0, runProgram({pgm, "--columnTypeIdsWithIntents=" + option, file}, output, error));
+  EXPECT_EQ("Rows: 2\nBatches: 1\n", output);
+  EXPECT_EQ("", error);
+
+  // Test 2: Invalid format
+  option = "col1,col2";
+  std::string error_msg =
+      "Option value of --columnTypeIdsWithIntents should be comma separated strings of "
+      "\"typeId:intention\" but got \"col1,col2\".\n";
+  EXPECT_EQ(1, runProgram({pgm, "--columnTypeIdsWithIntents=" + option, file}, output, error));
+  EXPECT_NE(std::string::npos, error.find(error_msg));
+
+  // Test 3: Invalid typeId
+  option = "2:all,list_col1:offsets";
+  error_msg =
+      "In option --columnTypeIdsWithIntents=2:all,list_col1:offsets, typeId \"list_col1\" should "
+      "be non-negative integer.\n";
+  EXPECT_EQ(1, runProgram({pgm, "--columnTypeIdsWithIntents=" + option, file}, output, error));
+  EXPECT_NE(std::string::npos, error.find(error_msg));
+
+  // Test 4: Invalid intention
+  option = "2:all,3:no";
+  error_msg =
+      "In option --columnTypeIdsWithIntents=2:all,3:no, intention can only be \"all\" or \"offsets\" "
+      "but got \"no\".\n";
+  EXPECT_EQ(1, runProgram({pgm, "--columnTypeIdsWithIntents=" + option, file}, output, error));
+  EXPECT_NE(std::string::npos, error.find(error_msg));
 }
